@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi Gestor de Tiempo</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --primary: #4f46e5;
+    --primary-soft: #eef2ff;
+    --done: #16a34a;
+    --progress: #f59e0b;
+    --pending: #ef4444;
+    --radius: 14px;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 14px rgba(0,0,0,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1220;
+      --card: #1a1e33;
+      --text: #e8eaf6;
+      --muted: #9aa3c0;
+      --line: #2b3050;
+      --primary: #818cf8;
+      --primary-soft: #262b4d;
+      --shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.4;
+  }
+  header { padding: 20px 16px 8px; max-width: 1100px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 1.5rem; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: .95rem; }
+
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px 16px 40px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  @media (min-width: 900px) {
+    main { grid-template-columns: 1fr 1fr; align-items: start; }
+  }
+  .col { display: grid; gap: 16px; min-width: 0; }
+  .summary { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 640px) { .summary { grid-template-columns: 1fr 1fr; } }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  .card h3 { margin: 18px 0 10px; font-size: .95rem; }
+
+  /* Formularios */
+  form { display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); font-weight: 600; }
+  input, select {
+    font: inherit;
+    font-size: 1rem;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    width: 100%;
+    min-height: 44px;
+  }
+  input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; accent-color: var(--primary); }
+  label.check { display: flex; align-items: center; gap: 10px; font-size: .95rem; color: var(--text); font-weight: 600; }
+  input:focus, select:focus, button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; }
+  .btn-main {
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    min-height: 46px;
+    padding: 0 16px;
+  }
+  .btn-main:hover { filter: brightness(1.08); }
+  .btn-sec {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 700;
+    min-height: 44px;
+    padding: 0 14px;
+  }
+  .btn-sec:hover { filter: brightness(.97); }
+  .error { color: var(--pending); font-size: .85rem; min-height: 1.1em; margin: 0; }
+
+  /* Resumen: racha y meta */
+  .sum { display: flex; align-items: center; gap: 14px; }
+  .sum-num { font-size: 2.8rem; font-weight: 800; color: var(--progress); min-width: 60px; text-align: center; line-height: 1; }
+  .sum-txt b { display: block; }
+  .sum-txt small, .sum-goal small { color: var(--muted); font-size: .82rem; }
+  .goal-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .goal-top span { color: var(--muted); font-size: .9rem; }
+  .meter { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .4s; }
+  .meter i.ok { background: var(--done); }
+  .meter i.phone { background: var(--progress); }
+  .meter i.over { background: var(--pending); }
+
+  /* Pomodoro */
+  .pomo-time {
+    font-size: 3.4rem; font-weight: 800; text-align: center;
+    font-variant-numeric: tabular-nums; margin: 10px 0 0; line-height: 1.1;
+  }
+  .pomo-phase { text-align: center; color: var(--muted); font-weight: 600; margin: 2px 0 12px; }
+  .pomo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pomo-btns button { flex: 1 1 120px; }
+  .pomo-ask { display: grid; gap: 8px; margin-bottom: 8px; }
+  .pomo-ask p { margin: 0; text-align: center; font-weight: 600; }
+  .pomo-count { text-align: center; color: var(--muted); font-size: .85rem; margin: 12px 0 0; }
+
+  /* Modo enfoque */
+  .focus {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: #0b1020; color: #fff; padding: 24px;
+  }
+  .focus.is-break { background: #062b1f; }
+  .focus-inner { width: 100%; max-width: 520px; text-align: center; display: grid; gap: 18px; }
+  .f-phase { text-transform: uppercase; letter-spacing: .15em; font-size: .9rem; opacity: .75; font-weight: 700; }
+  .f-time { font-size: clamp(4rem, 24vw, 9rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .f-task { font-size: 1.2rem; opacity: .9; word-break: break-word; }
+  .f-bar { height: 8px; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; }
+  .f-bar i { display: block; height: 100%; width: 0; background: #fff; border-radius: 99px; transition: width .3s linear; }
+  .f-ask { display: grid; gap: 10px; }
+  .f-ask p { margin: 0; font-weight: 600; font-size: 1.1rem; }
+  .f-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .f-btn { background: rgba(255,255,255,.14); color: #fff; min-height: 48px; padding: 0 18px; font-weight: 700; }
+  .f-btn:hover { background: rgba(255,255,255,.22); }
+
+  /* Día */
+  .day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .day-head h2 { margin: 0; text-transform: capitalize; font-size: 1.05rem; }
+  .icon-btn {
+    background: var(--primary-soft);
+    color: var(--primary);
+    width: 40px; height: 40px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    flex: none;
+  }
+  .tag {
+    display: inline-block; font-size: .7rem; background: var(--primary-soft); color: var(--primary);
+    padding: 2px 8px; border-radius: 99px; margin-left: 6px; vertical-align: middle; font-weight: 700;
+  }
+  .day-summary { color: var(--muted); font-size: .85rem; margin: 0 0 12px; }
+  .cap { text-transform: capitalize; }
+
+  /* Actividades */
+  .list { display: grid; gap: 10px; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 8px; font-size: .95rem; }
+  .item {
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--pending);
+    border-radius: 12px;
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+  }
+  .item.s-progress { border-left-color: var(--progress); }
+  .item.s-done { border-left-color: var(--done); }
+  .item-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .item-name { font-weight: 700; word-break: break-word; }
+  .item.s-done .item-name { text-decoration: line-through; opacity: .65; }
+  .item-time { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+  .chip {
+    display: inline-block; font-size: .72rem; font-weight: 700; padding: 2px 8px;
+    border-radius: 99px; margin-top: 6px; color: #fff;
+  }
+  .del { background: transparent; color: var(--muted); width: 36px; height: 36px; font-size: 1.1rem; flex: none; }
+  .del:hover { color: var(--pending); }
+  .states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .st {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    min-height: 40px; font-size: .8rem; font-weight: 600; padding: 4px;
+  }
+  .st[aria-pressed="true"][data-s="pending"]  { background: var(--pending);  border-color: var(--pending);  color: #fff; }
+  .st[aria-pressed="true"][data-s="progress"] { background: var(--progress); border-color: var(--progress); color: #fff; }
+  .st[aria-pressed="true"][data-s="done"]     { background: var(--done);     border-color: var(--done);     color: #fff; }
+
+  /* Calendario */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cal-head h2 { margin: 0; text-transform: capitalize; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .wd { text-align: center; font-size: .75rem; color: var(--muted); font-weight: 700; padding: 4px 0; }
+  .day {
+    position: relative; background: var(--bg); color: var(--text); border: 1px solid transparent;
+    aspect-ratio: 1 / 1; min-height: 40px; font-size: .9rem;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .day.blank { background: transparent; cursor: default; }
+  .day.today { border-color: var(--primary); font-weight: 800; }
+  .day.sel { background: var(--primary); color: #fff; }
+  .dot { position: absolute; bottom: 5px; width: 6px; height: 6px; border-radius: 50%; }
+  .dot.all  { background: var(--done); }
+  .dot.some { background: var(--progress); }
+  .dot.none { background: var(--pending); }
+  .day.sel .dot { box-shadow: 0 0 0 1.5px #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: .78rem; color: var(--muted); }
+  .legend span::before {
+    content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    margin-right: 5px; background: var(--c);
+  }
+  .legend span.dash::before { border-radius: 0; height: 0; width: 14px; background: none; border-top: 2px dashed var(--c); vertical-align: middle; }
+
+  /* Gráfico 1 */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .stat { background: var(--primary-soft); border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 1.25rem; color: var(--primary); }
+  .stat small { color: var(--muted); font-size: .72rem; }
+  .chart {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end;
+    height: 210px; padding-top: 6px; border-bottom: 2px solid var(--line);
+  }
+  .bar-col {
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    height: 100%; background: transparent; padding: 0; color: var(--text);
+  }
+  .bar-val { font-size: .72rem; font-weight: 700; margin-bottom: 4px; color: var(--muted); white-space: nowrap; }
+  .bar {
+    width: 100%; max-width: 44px; display: flex; flex-direction: column-reverse;
+    border-radius: 8px 8px 0 0; overflow: hidden; background: var(--line); min-height: 3px;
+  }
+  .bar i { display: block; width: 100%; }
+  .bar .b-done { background: var(--done); }
+  .bar .b-progress { background: var(--progress); }
+  .bar .b-pending { background: var(--pending); }
+  .bar-col.sel .bar { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .labels { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 6px; }
+  .labels div { text-align: center; font-size: .72rem; color: var(--muted); line-height: 1.2; }
+  .labels b { display: block; color: var(--text); font-size: .85rem; }
+  .labels .is-today b { color: var(--primary); }
+  .chart-note { font-size: .78rem; color: var(--muted); margin: 10px 0 0; }
+
+  /* Teléfono */
+  .phone-form { grid-template-columns: 1fr; margin-bottom: 12px; }
+  .phone-fields { display: grid; gap: 14px; }
+  .prow { display: grid; grid-template-columns: 1fr 104px; gap: 6px 12px; align-items: center; }
+  .prow-head { grid-column: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
+  .prow-title { display: flex; align-items: center; gap: 8px; font-weight: 700; min-width: 0; word-break: break-word; }
+  .prow-info { color: var(--muted); font-size: .8rem; }
+  .prow-info.over { color: var(--pending); font-weight: 700; }
+  .prow .meter { grid-column: 1; margin: 0; }
+  .prow input { grid-column: 2; grid-row: 1 / span 2; text-align: center; }
+  .cat-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
+  .cat-list { display: grid; gap: 8px; margin-bottom: 8px; }
+  .cat-row { display: grid; grid-template-columns: 12px 1fr 92px 36px; gap: 8px; align-items: center; }
+  .c2-bar.stack { display: flex; flex-direction: column-reverse; overflow: hidden; }
+  .c2-bar.stack i { display: block; width: 100%; }
+  .bar-val.over { color: var(--pending); }
+  .phone-msg { margin: 0; font-size: .9rem; color: var(--muted); }
+  .phone-msg.over { color: var(--pending); font-weight: 700; }
+  .chart2 {
+    position: relative; display: flex; gap: 8px; height: 200px;
+    border-bottom: 2px solid var(--line); margin-top: 6px;
+  }
+  .c2-col {
+    flex: 1; min-width: 0; height: 100%; background: transparent; padding: 0;
+    display: flex; align-items: flex-end; justify-content: center; gap: 3px; color: var(--text);
+  }
+  .c2-wrap { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; width: 44%; }
+  .c2-wrap .bar-val { font-size: .62rem; margin-bottom: 2px; }
+  .c2-bar { width: 100%; border-radius: 6px 6px 0 0; }
+  .c2-bar.study { background: var(--primary); }
+  .c2-bar.phone { background: var(--progress); }
+  .c2-bar.over { background: var(--pending); }
+  .c2-col.sel { background: var(--primary-soft); border-radius: 8px 8px 0 0; }
+  .limit-line { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--pending); pointer-events: none; z-index: 1; }
+  .limit-line span {
+    position: absolute; right: 0; top: -18px; font-size: .65rem; color: var(--pending);
+    background: var(--card); padding: 0 4px; font-weight: 700;
+  }
+
+  /* Ajustes */
+  .set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .set-block { display: grid; gap: 10px; margin-bottom: 4px; }
+  .data-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .data-btns button { flex: 1 1 150px; }
+
+  /* Aviso */
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 30px);
+    max-width: min(92vw, 460px); background: #111827; color: #fff;
+    padding: 12px 16px; border-radius: 12px; font-size: .92rem;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 80;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⏱️ Mi Gestor de Tiempo</h1>
+  <p>Planifica tu día, enfócate, controla el teléfono y mira tu progreso.</p>
+</header>
+
+<main>
+  <!-- Resumen: racha y meta semanal -->
+  <section class="summary" aria-label="Resumen">
+    <div class="card sum">
+      <div class="sum-num" id="streak-n">0</div>
+      <div class="sum-txt">
+        <b>🔥 días de racha</b>
+        <small id="streak-sub"></small>
+      </div>
+    </div>
+    <div class="card sum-goal">
+      <div class="goal-top"><b>🎯 Meta semanal de estudio</b><span id="goal-text"></span></div>
+      <div class="meter"><i id="goal-bar"></i></div>
+      <small id="goal-sub"></small>
+    </div>
+  </section>
+
+  <!-- Columna izquierda -->
+  <div class="col">
+    <section class="card pomo" aria-labelledby="t-pomo">
+      <h2 id="t-pomo">🍅 Pomodoro</h2>
+      <label>Actividad de hoy en la que vas a enfocarte
+        <select id="p-item"></select>
+      </label>
+      <div class="pomo-time" id="p-time">25:00</div>
+      <div class="pomo-phase" id="p-phase">Listo para enfocarte</div>
+      <div class="pomo-ask" id="p-ask" hidden></div>
+      <div class="pomo-btns">
+        <button class="btn-main" id="p-start" type="button">Iniciar enfoque · 25 min</button>
+        <button class="btn-sec" id="p-pause" type="button" hidden>Pausar</button>
+        <button class="btn-sec" id="p-focus" type="button" hidden>Modo enfoque</button>
+        <button class="btn-sec" id="p-skip" type="button" hidden>Saltar descanso</button>
+        <button class="btn-sec" id="p-stop" type="button" hidden>Detener</button>
+      </div>
+      <p class="pomo-count" id="p-count"></p>
+    </section>
+
+    <section class="card" aria-labelledby="t-add">
+      <h2 id="t-add">Nueva actividad</h2>
+      <form id="form" autocomplete="off" novalidate>
+        <label>Qué vas a hacer
+          <input id="f-name" type="text" maxlength="80" placeholder="Ej: Leer sobre economía" required>
+        </label>
+        <label>Categoría o materia
+          <input id="f-cat" type="text" maxlength="30" list="cats" placeholder="Ej: Economía">
+          <datalist id="cats"></datalist>
+        </label>
+        <label>Fecha
+          <input id="f-date" type="date" required>
+        </label>
+        <div class="row">
+          <label>Desde
+            <input id="f-start" type="time" value="15:00" required>
+          </label>
+          <label>Hasta
+            <input id="f-end" type="time" value="15:30" required>
+          </label>
+        </div>
+        <p class="error" id="error" role="alert"></p>
+        <button class="btn-main" type="submit">Agregar al horario</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="t-day">
+      <div class="day-head">
+        <button class="icon-btn" id="prev-day" aria-label="Día anterior">‹</button>
+        <h2 id="t-day">Hoy</h2>
+        <button class="icon-btn" id="next-day" aria-label="Día siguiente">›</button>
+      </div>
+      <p class="day-summary" id="day-summary"></p>
+      <div class="list" id="list"></div>
+    </section>
+  </div>
+
+  <!-- Columna derecha -->
+  <div class="col">
+    <section class="card" aria-labelledby="t-cal">
+      <div class="cal-head">
+        <button class="icon-btn" id="prev-month" aria-label="Mes anterior">‹</button>
+        <h2 id="t-cal">Mes</h2>
+        <button class="icon-btn" id="next-month" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="cal-grid" id="cal"></div>
+      <div class="legend">
+        <span style="--c:var(--done)">Todo realizado</span>
+        <span style="--c:var(--progress)">Avance parcial</span>
+        <span style="--c:var(--pending)">Nada realizado</span>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="t-chart">
+      <div class="cal-head">
+        <button class="icon-btn" id="prev-week" aria-label="7 días anteriores">‹</button>
+        <h2 id="t-chart">Progreso de 7 días</h2>
+        <button class="icon-btn" id="next-week" aria-label="7 días siguientes">›</button>
+      </div>
+      <p class="day-summary" id="chart-range" style="text-align:center"></p>
+      <div class="stats">
+        <div class="stat"><b id="st-pct">0%</b><small>cumplimiento</small></div>
+        <div class="stat"><b id="st-done">0/0</b><small>actividades</small></div>
+        <div class="stat"><b id="st-time">0 min</b><small>tiempo realizado</small></div>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="labels" id="labels"></div>
+      <div class="legend">
+        <span style="--c:var(--done)">Realizada</span>
+        <span style="--c:var(--progress)">En proceso</span>
+        <span style="--c:var(--pending)">No realizada</span>
+      </div>
+      <p class="chart-note">Cada barra es un día: su altura es la cantidad de actividades planificadas. Toca una barra para ver ese día.</p>
+    </section>
+
+    <section class="card" aria-labelledby="t-phone">
+      <h2 id="t-phone">📱 Tiempo en el teléfono</h2>
+      <p class="day-summary cap" id="phone-day"></p>
+      <form id="phone-form" class="phone-form" novalidate>
+        <div class="phone-fields" id="phone-fields"></div>
+        <button class="btn-main" type="submit">Guardar</button>
+      </form>
+      <div class="meter"><i id="ph-bar"></i></div>
+      <p class="phone-msg" id="phone-msg"></p>
+
+      <h3>Estudio vs. teléfono (mismos 7 días)</h3>
+      <div class="chart2" id="chart2"></div>
+      <div class="labels" id="labels2"></div>
+      <div class="legend" id="legend2"></div>
+    </section>
+
+    <section class="card" aria-labelledby="t-set">
+      <h2 id="t-set">⚙️ Ajustes y respaldo</h2>
+      <div class="set-grid">
+        <label>Límite diario del teléfono (minutos)
+          <input id="s-limit" type="number" inputmode="numeric" min="10" max="1440" step="5">
+        </label>
+        <label>Meta semanal de estudio (horas)
+          <input id="s-goal" type="number" inputmode="decimal" min="1" max="100" step="0.5">
+        </label>
+      </div>
+      <h3>Reparto del teléfono</h3>
+      <p class="chart-note" style="margin-top:0">Divide tu límite diario en lo que vas a hacer con el teléfono (series, redes, juegos...). Lo que no asignes se anota como "Otros".</p>
+      <div class="cat-list" id="cat-list"></div>
+      <p class="phone-msg" id="cat-status"></p>
+      <button class="btn-sec" id="cat-add" type="button" style="margin:10px 0 18px">＋ Agregar categoría</button>
+      <div class="set-block">
+        <label class="check"><input id="s-remind" type="checkbox"> Recordarme antes de cada actividad</label>
+        <label>Avisar con esta anticipación
+          <select id="s-remind-min">
+            <option value="0">A la hora exacta</option>
+            <option value="5">5 minutos antes</option>
+            <option value="10">10 minutos antes</option>
+            <option value="15">15 minutos antes</option>
+          </select>
+        </label>
+      </div>
+      <p class="chart-note">Los recordatorios solo funcionan mientras esta página esté abierta en el navegador.</p>
+      <div class="data-btns">
+        <button class="btn-sec" id="btn-export" type="button">⬇ Exportar respaldo</button>
+        <button class="btn-sec" id="btn-import" type="button">⬆ Importar respaldo</button>
+        <input id="file-import" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p class="chart-note">El respaldo es un archivo con todas tus actividades, tiempos del teléfono y ajustes. Sirve para pasar tus datos a otro dispositivo o guardarlos.</p>
+    </section>
+  </div>
+</main>
+
+<!-- Modo enfoque -->
+<div class="focus" id="focus" hidden role="dialog" aria-modal="true" aria-label="Modo enfoque">
+  <div class="focus-inner">
+    <div class="f-phase" id="f-phase"></div>
+    <div class="f-time" id="f-time">25:00</div>
+    <div class="f-task" id="f-task"></div>
+    <div class="f-bar"><i id="f-bar"></i></div>
+    <div class="f-ask" id="f-ask" hidden></div>
+    <div class="f-btns">
+      <button class="f-btn" id="f-pause" type="button">Pausar</button>
+      <button class="f-btn" id="f-exit" type="button">Salir del modo enfoque</button>
+      <button class="f-btn" id="f-stop" type="button">Detener</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Datos ---------- */
+  var KEY = 'gestor-tiempo-v1';
+  var PKEY = 'gestor-tiempo-pomo-v1';
+  var BASE_TITLE = document.title;
+  var DEFAULTS = { limit: 120, goalH: 10, remind: false, remindMin: 5 };
+  var STATUSES = ['pending', 'progress', 'done'];
+
+  var PALETTE = ['#6366f1', '#ec4899', '#14b8a6', '#f97316', '#8b5cf6', '#0ea5e9', '#84cc16', '#f43f5e'];
+  function cleanCats(arr) {
+    var out = [], used = {};
+    if (!Array.isArray(arr)) return out;
+    arr.forEach(function (c) {
+      if (!c || typeof c.id !== 'string' || !c.id || used[c.id] || typeof c.name !== 'string' || !c.name.trim()) return;
+      var m = +c.min;
+      if (!isFinite(m) || m < 0 || m > 1440) return;
+      used[c.id] = true;
+      out.push({
+        id: c.id, name: c.name.trim().slice(0, 20), min: Math.round(m),
+        color: (typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color)) ? c.color : PALETTE[out.length % PALETTE.length]
+      });
+    });
+    return out.slice(0, 8);
+  }
+
+  var state = { items: [], phone: {}, pomos: {}, settings: {} };
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.items)) {
+        state.items = parsed.items;
+        if (parsed.phone && typeof parsed.phone === 'object') state.phone = parsed.phone;
+        if (parsed.pomos && typeof parsed.pomos === 'object') state.pomos = parsed.pomos;
+        if (parsed.settings && typeof parsed.settings === 'object') state.settings = parsed.settings;
+      }
+    }
+  } catch (e) { /* datos dañados: se empieza vacío */ }
+  Object.keys(DEFAULTS).forEach(function (k) {
+    if (typeof state.settings[k] !== typeof DEFAULTS[k] || (typeof DEFAULTS[k] === 'number' && !isFinite(state.settings[k]))) {
+      state.settings[k] = DEFAULTS[k];
+    }
+  });
+
+  state.settings.cats = cleanCats(state.settings.cats);
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  /* ---------- Utilidades de fecha y hora ---------- */
+  var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  var DIAS_CORTOS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseDate(s) { var p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function addDays(s, n) { var d = parseDate(s); d.setDate(d.getDate() + n); return fmt(d); }
+  function todayStr() { return fmt(new Date()); }
+  function toMin(t) { var p = t.split(':').map(Number); return p[0] * 60 + p[1]; }
+  function t12(t) {
+    var p = t.split(':').map(Number);
+    var h = p[0], suf = h >= 12 ? 'p. m.' : 'a. m.';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + pad(p[1]) + ' ' + suf;
+  }
+  function fmtMin(m) {
+    m = Math.round(m);
+    if (m < 60) return m + ' min';
+    var h = Math.floor(m / 60), r = m % 60;
+    return r ? h + ' h ' + r + ' min' : h + ' h';
+  }
+  function fmtShort(m) {
+    if (m < 60) return m + 'm';
+    return (Math.round(m / 6) / 10) + 'h';
+  }
+  function longDate(s) {
+    var d = parseDate(s);
+    return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()];
+  }
+
+  var selected = todayStr();
+  var view = parseDate(selected); view.setDate(1);
+  var chartEnd = selected; // último día de la ventana de 7 días de los gráficos
+
+  /* ---------- Referencias al DOM ---------- */
+  function $(id) { return document.getElementById(id); }
+  var elForm = $('form'), elName = $('f-name'), elCat = $('f-cat'), elDate = $('f-date'),
+      elStart = $('f-start'), elEnd = $('f-end'), elError = $('error'), elCats = $('cats'),
+      elList = $('list'), elDayTitle = $('t-day'), elDaySummary = $('day-summary'),
+      elCal = $('cal'), elCalTitle = $('t-cal'), elChart = $('chart'), elLabels = $('labels'),
+      elChart2 = $('chart2'), elLabels2 = $('labels2'),
+      elPhoneForm = $('phone-form'),
+      elLimit = $('s-limit'), elGoal = $('s-goal'), elRemind = $('s-remind'), elRemindMin = $('s-remind-min'),
+      elToast = $('toast');
+
+  elDate.value = selected;
+
+  /* ---------- Ayudas ---------- */
+  function itemsOf(date) {
+    return state.items
+      .filter(function (i) { return i.date === date; })
+      .sort(function (a, b) { return toMin(a.start) - toMin(b.start); });
+  }
+  function getItem(id) {
+    if (!id) return null;
+    for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i];
+    return null;
+  }
+  function count(items) {
+    var c = { done: 0, progress: 0, pending: 0, total: items.length, minDone: 0 };
+    items.forEach(function (i) {
+      c[i.status]++;
+      if (i.status === 'done') c.minDone += toMin(i.end) - toMin(i.start);
+    });
+    return c;
+  }
+  function catColor(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return 'hsl(' + h + ', 55%, 42%)';
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function windowDays() {
+    var days = [];
+    for (var i = 6; i >= 0; i--) days.push(addDays(chartEnd, -i));
+    return days;
+  }
+  function selectDay(date) {
+    selected = date;
+    // Mover la ventana de los gráficos solo si el día elegido queda fuera de ella
+    if (date > chartEnd) chartEnd = date;
+    else if (date < addDays(chartEnd, -6)) chartEnd = addDays(date, 6);
+    var d = parseDate(date);
+    view = new Date(d.getFullYear(), d.getMonth(), 1);
+    elDate.value = date;
+    render();
+  }
+
+  /* ---------- Avisos, sonido y notificaciones ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { elToast.classList.remove('show'); }, 7000);
+  }
+  var audioCtx = null;
+  function initAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !audioCtx) audioCtx = new AC();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* sin audio */ }
+  }
+  function beep(n) {
+    if (!audioCtx) return;
+    try {
+      for (var i = 0; i < n; i++) {
+        (function (i) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          var t = audioCtx.currentTime + i * 0.35;
+          o.type = 'sine'; o.frequency.value = 880;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t); o.stop(t + 0.3);
+        })(i);
+      }
+    } catch (e) { /* sin audio */ }
+  }
+  function notify(title, body) {
+    toast(title + ' — ' + body);
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body: body });
+      }
+    } catch (e) { /* algunos móviles no permiten new Notification */ }
+  }
+  function alertUser(title, body) {
+    beep(3);
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* sin vibración */ }
+    notify(title, body);
+  }
+  function askNotifyPermission() {
+    try {
+      if ('Notification' in window && Notification.permission === 'default') {
+        var r = Notification.requestPermission();
+        if (r && r.then) r.then(function (p) {
+          if (p !== 'granted') toast('Sin permiso de notificaciones: los avisos aparecerán solo dentro de la página.');
+        });
+      } else if ('Notification' in window && Notification.permission === 'denied') {
+        toast('Las notificaciones están bloqueadas en el navegador: los avisos aparecerán solo dentro de la página.');
+      }
+    } catch (e) { /* sin notificaciones */ }
+  }
+
+  /* ---------- Render: categorías ---------- */
+  function renderCats() {
+    var seen = {};
+    state.items.forEach(function (i) { if (i.cat) seen[i.cat] = true; });
+    elCats.innerHTML = '';
+    Object.keys(seen).sort().forEach(function (c) {
+      var o = document.createElement('option'); o.value = c; elCats.appendChild(o);
+    });
+  }
+
+  /* ---------- Render: lista del día ---------- */
+  var STATES = [
+    { key: 'pending',  label: 'No realizada' },
+    { key: 'progress', label: 'En proceso' },
+    { key: 'done',     label: 'Realizada' }
+  ];
+
+  function renderList() {
+    var today = todayStr();
+    elDayTitle.textContent = longDate(selected);
+    var tag = null;
+    if (selected === today) tag = 'Hoy';
+    else if (selected === addDays(today, 1)) tag = 'Mañana';
+    else if (selected === addDays(today, -1)) tag = 'Ayer';
+    if (tag) elDayTitle.appendChild(el('span', 'tag', tag));
+
+    var items = itemsOf(selected);
+    var c = count(items);
+    elDaySummary.textContent = items.length
+      ? c.done + ' de ' + c.total + ' realizadas · ' + c.progress + ' en proceso · ' + c.pending + ' pendientes'
+      : '';
+
+    elList.innerHTML = '';
+    if (!items.length) {
+      elList.appendChild(el('div', 'empty', 'No hay actividades este día. Agrega una arriba.'));
+      return;
+    }
+    items.forEach(function (it) {
+      var box = el('div', 'item s-' + it.status);
+      var top = el('div', 'item-top');
+      var info = el('div');
+      info.appendChild(el('div', 'item-name', it.name));
+      info.appendChild(el('div', 'item-time', t12(it.start) + ' – ' + t12(it.end) + ' · ' + fmtMin(toMin(it.end) - toMin(it.start))));
+      if (it.cat) {
+        var chip = el('span', 'chip', it.cat);
+        chip.style.background = catColor(it.cat);
+        info.appendChild(chip);
+      }
+      var del = el('button', 'del', '✕');
+      del.type = 'button';
+      del.setAttribute('aria-label', 'Eliminar ' + it.name);
+      del.addEventListener('click', function () {
+        if (confirm('¿Eliminar "' + it.name + '"?')) {
+          state.items = state.items.filter(function (x) { return x.id !== it.id; });
+          save(); render();
+        }
+      });
+      top.appendChild(info); top.appendChild(del);
+
+      var states = el('div', 'states');
+      STATES.forEach(function (s) {
+        var b = el('button', 'st', s.label);
+        b.type = 'button';
+        b.dataset.s = s.key;
+        b.setAttribute('aria-pressed', it.status === s.key ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          it.status = s.key; save(); render();
+        });
+        states.appendChild(b);
+      });
+      box.appendChild(top); box.appendChild(states);
+      elList.appendChild(box);
+    });
+  }
+
+  /* ---------- Render: calendario ---------- */
+  function renderCalendar() {
+    elCalTitle.textContent = MESES[view.getMonth()] + ' ' + view.getFullYear();
+    elCal.innerHTML = '';
+    ['L','M','M','J','V','S','D'].forEach(function (w) { elCal.appendChild(el('div', 'wd', w)); });
+
+    var offset = (view.getDay() + 6) % 7; // semana que empieza en lunes
+    var days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+    var today = todayStr();
+
+    for (var b = 0; b < offset; b++) {
+      var blank = el('button', 'day blank'); blank.disabled = true; blank.tabIndex = -1;
+      blank.setAttribute('aria-hidden', 'true');
+      elCal.appendChild(blank);
+    }
+    for (var d = 1; d <= days; d++) {
+      (function (day) {
+        var ds = view.getFullYear() + '-' + pad(view.getMonth() + 1) + '-' + pad(day);
+        var cls = 'day' + (ds === today ? ' today' : '') + (ds === selected ? ' sel' : '');
+        var btn = el('button', cls, String(day));
+        btn.type = 'button';
+        var c = count(itemsOf(ds));
+        var label = day + ' de ' + MESES[view.getMonth()];
+        if (c.total) {
+          var dot = el('span', 'dot ' + (c.done === c.total ? 'all' : (c.done + c.progress > 0 ? 'some' : 'none')));
+          btn.appendChild(dot);
+          label += ': ' + c.done + ' de ' + c.total + ' realizadas';
+        }
+        btn.setAttribute('aria-label', label);
+        btn.addEventListener('click', function () { selectDay(ds); });
+        elCal.appendChild(btn);
+      })(d);
+    }
+  }
+
+  /* ---------- Render: gráfico de 7 días ---------- */
+  function dayLabels(container, days, today) {
+    container.innerHTML = '';
+    days.forEach(function (ds) {
+      var d = parseDate(ds);
+      var lab = el('div', ds === today ? 'is-today' : '');
+      lab.appendChild(el('b', '', String(d.getDate())));
+      lab.appendChild(document.createTextNode(DIAS_CORTOS[d.getDay()]));
+      container.appendChild(lab);
+    });
+  }
+
+  function renderChart() {
+    var today = todayStr();
+    var days = windowDays();
+    var a = parseDate(days[0]), z = parseDate(days[6]);
+    $('chart-range').textContent = a.getDate() + ' de ' + MESES[a.getMonth()] + ' – ' +
+      z.getDate() + ' de ' + MESES[z.getMonth()] + (days.indexOf(today) !== -1 ? ' (incluye hoy)' : '');
+
+    var data = days.map(function (ds) { return { ds: ds, c: count(itemsOf(ds)) }; });
+    var max = Math.max.apply(null, data.map(function (x) { return x.c.total; }).concat([1]));
+
+    var tot = 0, done = 0, mins = 0;
+    data.forEach(function (x) { tot += x.c.total; done += x.c.done; mins += x.c.minDone; });
+    $('st-pct').textContent = (tot ? Math.round(done / tot * 100) : 0) + '%';
+    $('st-done').textContent = done + '/' + tot;
+    $('st-time').textContent = fmtMin(mins);
+
+    elChart.innerHTML = '';
+    data.forEach(function (x) {
+      var col = el('button', 'bar-col' + (x.ds === selected ? ' sel' : ''));
+      col.type = 'button';
+      col.setAttribute('aria-label', longDate(x.ds) + ': ' + x.c.done + ' de ' + x.c.total + ' realizadas');
+      col.appendChild(el('div', 'bar-val', x.c.total ? x.c.done + '/' + x.c.total : '–'));
+      var bar = el('div', 'bar');
+      bar.style.height = (x.c.total / max * 85) + '%';
+      [['done', 'b-done'], ['progress', 'b-progress'], ['pending', 'b-pending']].forEach(function (p) {
+        if (x.c[p[0]]) {
+          var seg = el('i', p[1]);
+          seg.style.height = (x.c[p[0]] / x.c.total * 100) + '%';
+          bar.appendChild(seg);
+        }
+      });
+      col.appendChild(bar);
+      col.addEventListener('click', function () { selectDay(x.ds); });
+      elChart.appendChild(col);
+    });
+    dayLabels(elLabels, days, today);
+  }
+
+  /* ---------- Render: teléfono ---------- */
+  var OTHER_GRAY = '#94a3b8';
+  var phoneRows = [];
+  var phoneShownDate = null;
+
+  function otherColor() { return state.settings.cats.length ? OTHER_GRAY : '#f59e0b'; }
+
+  // Un registro del día es un número (total antiguo) o { t: otros, c: { idCategoria: minutos } }
+  function phoneParts(e) {
+    var res = { c: {}, u: 0, total: 0 };
+    if (typeof e === 'number') {
+      res.u = e;
+    } else if (e && typeof e === 'object') {
+      res.u = +e.t || 0;
+      var known = {};
+      state.settings.cats.forEach(function (c) { known[c.id] = true; });
+      Object.keys(e.c || {}).forEach(function (k) {
+        var v = +e.c[k] || 0;
+        if (known[k]) res.c[k] = v; else res.u += v; // categoría borrada: pasa a "Otros"
+      });
+    }
+    var s = res.u;
+    Object.keys(res.c).forEach(function (k) { s += res.c[k]; });
+    res.total = s;
+    return res;
+  }
+
+  function phoneModel() {
+    var cats = state.settings.cats, limit = state.settings.limit;
+    var assigned = 0;
+    cats.forEach(function (c) { assigned += c.min; });
+    var rows = cats.map(function (c) {
+      return { key: c.id, name: c.name, short: c.name, budget: c.min, color: c.color };
+    });
+    rows.push({
+      key: '_u',
+      name: cats.length ? 'Otros (sin categoría)' : 'Total del día',
+      short: 'Otros',
+      budget: cats.length ? Math.max(0, limit - assigned) : limit,
+      color: otherColor()
+    });
+    return rows;
+  }
+
+  function readPhoneForm() {
+    var out = { vals: {}, any: false, bad: false, total: 0 };
+    phoneRows.forEach(function (pr) {
+      var s = pr.inp.value.trim();
+      if (s === '') { out.vals[pr.r.key] = null; return; }
+      var n = Number(s);
+      if (!isFinite(n) || n < 0 || n > 1440 || Math.floor(n) !== n) { out.bad = true; out.vals[pr.r.key] = null; return; }
+      out.vals[pr.r.key] = n;
+      out.any = true;
+      out.total += n;
+    });
+    return out;
+  }
+
+  function paintPhone() {
+    var f = readPhoneForm(), limit = state.settings.limit;
+    var bar = $('ph-bar'), msg = $('phone-msg');
+    var overs = [];
+    phoneRows.forEach(function (pr) {
+      var used = f.vals[pr.r.key] || 0, budget = pr.r.budget;
+      var over = used > budget;
+      var pct = budget > 0 ? Math.min(100, used / budget * 100) : (used > 0 ? 100 : 0);
+      pr.fill.style.width = pct + '%';
+      pr.fill.style.background = over ? '' : pr.r.color;
+      pr.fill.className = over ? 'over' : '';
+      pr.info.className = 'prow-info' + (over ? ' over' : '');
+      pr.info.textContent = over
+        ? fmtMin(used) + ' · te pasaste ' + fmtMin(used - budget)
+        : fmtMin(used) + ' de ' + fmtMin(budget);
+      if (over && state.settings.cats.length) overs.push(pr.r.short + ' (+' + fmtMin(used - budget) + ')');
+    });
+
+    if (f.bad) {
+      bar.style.width = '0%'; bar.className = 'phone';
+      msg.className = 'phone-msg over';
+      msg.textContent = 'Revisa los valores: usa números enteros de 0 a 1440 minutos.';
+      return;
+    }
+    if (!f.any) {
+      bar.style.width = '0%'; bar.className = 'phone';
+      msg.className = 'phone-msg';
+      msg.textContent = 'Aún no anotaste el uso de este día. Míralo en Ajustes → Bienestar digital (Android) o Tiempo en pantalla (iPhone).';
+      return;
+    }
+    var total = f.total, over = total > limit;
+    bar.style.width = Math.min(100, total / limit * 100) + '%';
+    bar.className = over ? 'over' : 'phone';
+    msg.className = 'phone-msg' + (over ? ' over' : '');
+    var t = over
+      ? 'Total: ' + fmtMin(total) + '. Te pasaste ' + fmtMin(total - limit) + ' de tu límite de ' + fmtMin(limit) + '.'
+      : 'Total: ' + fmtMin(total) + ' de tu límite de ' + fmtMin(limit) + ' (' + Math.round(total / limit * 100) + '%). Te quedan ' + fmtMin(limit - total) + '.';
+    if (overs.length) t += ' Pasaste el presupuesto de: ' + overs.join(', ') + '.';
+    msg.textContent = t;
+  }
+
+  // keep = true conserva lo que se está escribiendo (se usa al cambiar ajustes)
+  function renderPhone(keep) {
+    $('phone-day').textContent = longDate(selected);
+    var raw = null;
+    if (keep && phoneShownDate === selected && phoneRows.length) {
+      raw = {};
+      phoneRows.forEach(function (pr) { raw[pr.r.key] = pr.inp.value; });
+    }
+    var e = state.phone[selected];
+    var parts = phoneParts(e);
+    var hasCats = state.settings.cats.length > 0;
+    var box = $('phone-fields');
+    box.innerHTML = '';
+    phoneRows = [];
+    phoneModel().forEach(function (r) {
+      var wrap = el('div', 'prow');
+      var head = el('div', 'prow-head');
+      var title = el('div', 'prow-title');
+      var dot = el('span', 'cat-dot'); dot.style.background = r.color;
+      title.appendChild(dot); title.appendChild(el('span', '', r.name));
+      var info = el('small', 'prow-info');
+      head.appendChild(title); head.appendChild(info);
+      var meter = el('div', 'meter');
+      var fill = document.createElement('i');
+      meter.appendChild(fill);
+      var inp = document.createElement('input');
+      inp.type = 'number'; inp.min = '0'; inp.max = '1440'; inp.step = '1';
+      inp.setAttribute('inputmode', 'numeric');
+      inp.placeholder = 'min';
+      inp.setAttribute('aria-label', 'Minutos: ' + r.name);
+      var v = r.key === '_u' ? parts.u : parts.c[r.key];
+      var show = e !== undefined && v !== undefined && !(r.key === '_u' && v === 0 && hasCats);
+      inp.value = (raw && raw[r.key] !== undefined) ? raw[r.key] : (show ? String(v) : '');
+      inp.addEventListener('input', paintPhone);
+      wrap.appendChild(head); wrap.appendChild(meter); wrap.appendChild(inp);
+      box.appendChild(wrap);
+      phoneRows.push({ r: r, inp: inp, info: info, fill: fill });
+    });
+    phoneShownDate = selected;
+    paintPhone();
+  }
+
+  function barWrap(v, cls, max) {
+    var w = el('div', 'c2-wrap');
+    w.appendChild(el('div', 'bar-val', v === undefined ? '–' : fmtShort(v)));
+    var b = el('div', 'c2-bar ' + cls);
+    b.style.height = ((v || 0) / max * 82) + '%';
+    b.style.minHeight = v ? '3px' : '0';
+    w.appendChild(b);
+    return w;
+  }
+
+  function phoneStack(r, max, limit) {
+    var w = el('div', 'c2-wrap');
+    w.appendChild(el('div', 'bar-val' + (r.rec && r.parts.total > limit ? ' over' : ''), r.rec ? fmtShort(r.parts.total) : '–'));
+    var b = el('div', 'c2-bar stack');
+    b.style.height = (r.parts.total / max * 82) + '%';
+    b.style.minHeight = r.parts.total ? '3px' : '0';
+    var segs = state.settings.cats.map(function (c) { return { v: r.parts.c[c.id] || 0, color: c.color }; });
+    segs.push({ v: r.parts.u, color: otherColor() });
+    segs.forEach(function (s) {
+      if (s.v > 0) {
+        var i = document.createElement('i');
+        i.style.height = (s.v / r.parts.total * 100) + '%';
+        i.style.background = s.color;
+        b.appendChild(i);
+      }
+    });
+    w.appendChild(b);
+    return w;
+  }
+
+  function renderLegend2() {
+    var box = $('legend2');
+    box.innerHTML = '';
+    function add(label, color, cls) {
+      var s = el('span', cls || '', label);
+      s.style.setProperty('--c', color);
+      box.appendChild(s);
+    }
+    add('Estudio realizado', 'var(--primary)');
+    var cats = state.settings.cats;
+    cats.forEach(function (c) { add(c.name, c.color); });
+    add(cats.length ? 'Otros' : 'Teléfono', otherColor());
+    add('Límite diario', 'var(--pending)', 'dash');
+  }
+
+  function renderChart2() {
+    var days = windowDays(), today = todayStr(), limit = state.settings.limit;
+    var rows = days.map(function (ds) {
+      var e = state.phone[ds];
+      return { ds: ds, study: count(itemsOf(ds)).minDone, rec: e !== undefined, parts: phoneParts(e) };
+    });
+    var max = Math.max(limit, 30);
+    rows.forEach(function (r) { max = Math.max(max, r.study, r.parts.total); });
+
+    elChart2.innerHTML = '';
+    var line = el('div', 'limit-line');
+    line.style.bottom = (limit / max * 82) + '%';
+    line.appendChild(el('span', '', 'Límite'));
+    elChart2.appendChild(line);
+
+    rows.forEach(function (r) {
+      var col = el('button', 'c2-col' + (r.ds === selected ? ' sel' : ''));
+      col.type = 'button';
+      col.setAttribute('aria-label', longDate(r.ds) + ': estudio ' + fmtMin(r.study) +
+        ', teléfono ' + (r.rec ? fmtMin(r.parts.total) : 'sin dato'));
+      col.appendChild(barWrap(r.study, 'study', max));
+      col.appendChild(phoneStack(r, max, limit));
+      col.addEventListener('click', function () { selectDay(r.ds); });
+      elChart2.appendChild(col);
+    });
+    dayLabels(elLabels2, days, today);
+    renderLegend2();
+  }
+
+  /* ---------- Ajustes: reparto del teléfono ---------- */
+  function updateCatStatus() {
+    var cats = state.settings.cats, limit = state.settings.limit, st = $('cat-status');
+    var assigned = 0;
+    cats.forEach(function (c) { assigned += c.min; });
+    var over = assigned > limit;
+    st.className = 'phone-msg' + (over ? ' over' : '');
+    if (!cats.length) st.textContent = 'Sin categorías: el teléfono se anota como un solo total del día.';
+    else if (over) st.textContent = 'Asignaste ' + fmtMin(assigned) + ' y tu límite es ' + fmtMin(limit) + ': te pasaste por ' + fmtMin(assigned - limit) + '. Reduce algún presupuesto.';
+    else if (assigned === limit) st.textContent = 'Asignado: ' + fmtMin(assigned) + ' de ' + fmtMin(limit) + ' ✔ Reparto completo.';
+    else st.textContent = 'Asignado: ' + fmtMin(assigned) + ' de ' + fmtMin(limit) + '. Sin asignar: ' + fmtMin(limit - assigned) + ' (se anota como "Otros").';
+  }
+
+  function renderCatSettings() {
+    var box = $('cat-list');
+    box.innerHTML = '';
+    state.settings.cats.forEach(function (c) {
+      var row = el('div', 'cat-row');
+      var dot = el('span', 'cat-dot'); dot.style.background = c.color;
+      var nm = document.createElement('input');
+      nm.type = 'text'; nm.maxLength = 20; nm.value = c.name; nm.placeholder = 'Ej: Series';
+      nm.setAttribute('aria-label', 'Nombre de la categoría');
+      var mn = document.createElement('input');
+      mn.type = 'number'; mn.min = '0'; mn.max = '1440'; mn.step = '5'; mn.value = String(c.min);
+      mn.setAttribute('inputmode', 'numeric');
+      mn.setAttribute('aria-label', 'Minutos al día para ' + c.name);
+      var del = el('button', 'del', '✕');
+      del.type = 'button';
+      del.setAttribute('aria-label', 'Eliminar la categoría ' + c.name);
+
+      nm.addEventListener('change', function () {
+        var v = nm.value.trim().slice(0, 20);
+        if (!v) { nm.value = c.name; toast('Ponle un nombre a la categoría.'); return; }
+        c.name = v; nm.value = v; save();
+        mn.setAttribute('aria-label', 'Minutos al día para ' + v);
+        del.setAttribute('aria-label', 'Eliminar la categoría ' + v);
+        renderPhone(true); renderChart2();
+      });
+      mn.addEventListener('change', function () {
+        var n = parseInt(mn.value, 10);
+        if (!isFinite(n) || n < 0 || n > 1440) { mn.value = String(c.min); toast('Los minutos deben estar entre 0 y 1440.'); return; }
+        c.min = n; mn.value = String(n); save();
+        updateCatStatus(); renderPhone(true);
+      });
+      del.addEventListener('click', function () {
+        if (!confirm('¿Eliminar la categoría "' + c.name + '"? Lo que hayas anotado en ella pasará a "Otros".')) return;
+        state.settings.cats = state.settings.cats.filter(function (x) { return x.id !== c.id; });
+        save(); renderCatSettings(); renderPhone(true); renderChart2();
+      });
+
+      row.appendChild(dot); row.appendChild(nm); row.appendChild(mn); row.appendChild(del);
+      box.appendChild(row);
+    });
+    updateCatStatus();
+  }
+
+  /* ---------- Render: racha y meta semanal ---------- */
+  function dayOk(ds) {
+    var c = count(itemsOf(ds));
+    return c.total > 0 && c.done === c.total;
+  }
+  function streaks() {
+    var today = todayStr();
+    var cur = 0, d = today;
+    if (!dayOk(d)) d = addDays(d, -1); // hoy aún puede completarse: no rompe la racha
+    while (dayOk(d)) { cur++; d = addDays(d, -1); }
+
+    var dates = {};
+    state.items.forEach(function (i) { if (i.date <= today) dates[i.date] = true; });
+    var keys = Object.keys(dates).sort();
+    var best = 0, run = 0, prev = null;
+    keys.forEach(function (k) {
+      if (dayOk(k)) {
+        run = (prev && addDays(prev, 1) === k) ? run + 1 : 1;
+        prev = k;
+        if (run > best) best = run;
+      } else { prev = null; run = 0; }
+    });
+    return { cur: cur, best: Math.max(best, cur), todayOk: dayOk(today) };
+  }
+
+  function renderSummary() {
+    var s = streaks();
+    $('streak-n').textContent = s.cur;
+    var sub;
+    if (s.todayOk) sub = '¡Hoy ya cumpliste el 100%! Mejor racha: ' + s.best + '.';
+    else if (s.cur > 0) sub = 'Completa hoy el 100% para llegar a ' + (s.cur + 1) + '. Mejor racha: ' + s.best + '.';
+    else sub = 'Completa todas las actividades de un día para empezar tu racha.' + (s.best ? ' Mejor racha: ' + s.best + '.' : '');
+    $('streak-sub').textContent = sub;
+
+    // La meta sigue la semana del día seleccionado (lunes a domingo)
+    var dow = (parseDate(selected).getDay() + 6) % 7;
+    var mon = addDays(selected, -dow), sun = addDays(mon, 6);
+    var mins = 0;
+    state.items.forEach(function (i) {
+      if (i.status === 'done' && i.date >= mon && i.date <= sun) mins += toMin(i.end) - toMin(i.start);
+    });
+    var goalMin = Math.round(state.settings.goalH * 60);
+    var pct = goalMin ? Math.min(100, mins / goalMin * 100) : 0;
+    $('goal-text').textContent = fmtMin(mins) + ' de ' + fmtMin(goalMin);
+    var bar = $('goal-bar');
+    bar.style.width = pct + '%';
+    bar.className = mins >= goalMin ? 'ok' : '';
+    var m1 = parseDate(mon), m2 = parseDate(sun);
+    var rango = 'semana del ' + m1.getDate() + (m1.getMonth() !== m2.getMonth() ? ' de ' + MESES[m1.getMonth()] : '') +
+      ' al ' + m2.getDate() + ' de ' + MESES[m2.getMonth()];
+    $('goal-sub').textContent = mins >= goalMin
+      ? '¡Meta cumplida en la ' + rango + '! 🎉'
+      : 'Te faltan ' + fmtMin(goalMin - mins) + ' · ' + rango + '. Cuentan las actividades marcadas como Realizadas.';
+  }
+
+  /* ---------- Pomodoro y modo enfoque ---------- */
+  var FOCUS = 25 * 60 * 1000, BREAK = 5 * 60 * 1000;
+  var pom = { phase: 'idle', running: false, endAt: 0, remaining: FOCUS, itemId: '' };
+  var focusOpen = false;
+  var wakeLock = null;
+
+  var elPItem = $('p-item'), elPTime = $('p-time'), elPPhase = $('p-phase'), elPAsk = $('p-ask'),
+      elPStart = $('p-start'), elPPause = $('p-pause'), elPFocus = $('p-focus'),
+      elPSkip = $('p-skip'), elPStop = $('p-stop'), elPCount = $('p-count'),
+      elFocus = $('focus'), elFPhase = $('f-phase'), elFTime = $('f-time'), elFTask = $('f-task'),
+      elFBar = $('f-bar'), elFAsk = $('f-ask'), elFPause = $('f-pause'), elFExit = $('f-exit'), elFStop = $('f-stop');
+
+  function savePom() {
+    try {
+      localStorage.setItem(PKEY, JSON.stringify({
+        phase: pom.phase, running: pom.running, endAt: pom.endAt, remaining: pom.remaining, itemId: pom.itemId
+      }));
+    } catch (e) { /* sin almacenamiento */ }
+  }
+  function loadPom() {
+    try {
+      var r = localStorage.getItem(PKEY);
+      if (!r) return;
+      var p = JSON.parse(r);
+      if (p && ['idle', 'focus', 'break', 'ask'].indexOf(p.phase) !== -1) {
+        pom.phase = p.phase;
+        pom.running = !!p.running && (p.phase === 'focus' || p.phase === 'break');
+        pom.endAt = +p.endAt || 0;
+        pom.remaining = +p.remaining || FOCUS;
+        pom.itemId = typeof p.itemId === 'string' ? p.itemId : '';
+      }
+    } catch (e) { /* estado dañado */ }
+  }
+
+  function lockScreen() {
+    try {
+      if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }, function () {});
+    } catch (e) { /* no disponible */ }
+  }
+  function unlockScreen() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) { /* nada */ }
+  }
+  function setFocus(open) {
+    focusOpen = open;
+    document.body.style.overflow = open ? 'hidden' : '';
+    renderPomo();
+  }
+
+  function left() { return pom.running ? Math.max(0, pom.endAt - Date.now()) : pom.remaining; }
+  function mmss(ms) { var s = Math.ceil(ms / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
+
+  function startPhase(ph) {
+    pom.phase = ph;
+    pom.remaining = ph === 'focus' ? FOCUS : BREAK;
+    pom.endAt = Date.now() + pom.remaining;
+    pom.running = true;
+    savePom();
+    renderPomo();
+  }
+  function startFocus() {
+    initAudio();
+    var it = getItem(pom.itemId);
+    if (it && it.status === 'pending') { it.status = 'progress'; save(); }
+    startPhase('focus');
+    lockScreen();
+    setFocus(true);
+    render();
+  }
+  function togglePause() {
+    if (pom.phase !== 'focus' && pom.phase !== 'break') return;
+    if (pom.running) { pom.remaining = left(); pom.running = false; pom.endAt = 0; }
+    else { pom.endAt = Date.now() + pom.remaining; pom.running = true; initAudio(); }
+    savePom(); renderPomo();
+  }
+  function stopTimer() {
+    if (pom.phase === 'focus' && !confirm('¿Detener el Pomodoro? Se perderá el avance de esta sesión.')) return;
+    pom.phase = 'idle'; pom.running = false; pom.endAt = 0; pom.remaining = FOCUS;
+    unlockScreen(); savePom();
+    setFocus(false);
+  }
+  function finishPhase(silent) {
+    if (pom.phase === 'focus') {
+      var t = todayStr();
+      state.pomos[t] = (state.pomos[t] || 0) + 1; save();
+      pom.phase = 'ask'; pom.running = false; pom.remaining = 0; pom.endAt = 0;
+      if (!silent) alertUser('¡Pomodoro completado!', 'Buen trabajo. Cuéntame cómo va tu actividad y descansa 5 minutos.');
+    } else if (pom.phase === 'break') {
+      pom.phase = 'idle'; pom.running = false; pom.remaining = FOCUS; pom.endAt = 0;
+      unlockScreen();
+      focusOpen = false; document.body.style.overflow = '';
+      if (!silent) alertUser('Descanso terminado', 'Cuando estés listo, inicia otro Pomodoro.');
+    }
+    savePom(); renderPomo();
+  }
+  function answerAsk(a) {
+    var it = getItem(pom.itemId);
+    if (it && (a === 'done' || a === 'progress')) { it.status = a; save(); }
+    startPhase('break');
+    render();
+  }
+
+  function buildAsk(container, btnClass) {
+    container.innerHTML = '';
+    var it = getItem(pom.itemId);
+    container.appendChild(el('p', '', it ? '¿Cómo va "' + it.name + '"?' : '¡Pomodoro completado! Toca para descansar.'));
+    var opts = it
+      ? [['done', 'Marcar como Realizada'], ['progress', 'Sigue En proceso'], ['keep', 'Dejar como está']]
+      : [['keep', 'Empezar descanso de 5 min']];
+    opts.forEach(function (o) {
+      var b = el('button', btnClass, o[1]);
+      b.type = 'button';
+      b.addEventListener('click', function () { answerAsk(o[0]); });
+      container.appendChild(b);
+    });
+  }
+
+  function renderPomoSelect() {
+    if (pom.itemId && !getItem(pom.itemId)) { pom.itemId = ''; savePom(); }
+    var list = itemsOf(todayStr());
+    var current = getItem(pom.itemId);
+    if (current && list.indexOf(current) === -1) list = [current].concat(list);
+    elPItem.innerHTML = '';
+    var o0 = document.createElement('option');
+    o0.value = ''; o0.textContent = 'Sin actividad (solo cronómetro)';
+    elPItem.appendChild(o0);
+    list.forEach(function (it) {
+      var o = document.createElement('option');
+      o.value = it.id;
+      o.textContent = t12(it.start) + ' · ' + it.name + (it.status === 'done' ? ' ✔' : '');
+      elPItem.appendChild(o);
+    });
+    elPItem.value = pom.itemId;
+    elPItem.disabled = pom.phase !== 'idle';
+  }
+
+  function renderPomo() {
+    renderPomoSelect();
+    var ph = pom.phase, running = pom.running;
+    var active = ph === 'focus' || ph === 'break';
+    var label = ph === 'idle' ? 'Listo para enfocarte'
+      : ph === 'focus' ? 'Enfoque'
+      : ph === 'break' ? 'Descanso'
+      : '¡Pomodoro completado!';
+    if (active && !running) label += ' · en pausa';
+    elPPhase.textContent = label;
+    elFPhase.textContent = label;
+    var it = getItem(pom.itemId);
+    elFTask.textContent = it ? it.name : (ph === 'break' ? 'Respira, estírate, toma agua' : 'Sesión de enfoque');
+
+    elPStart.hidden = ph !== 'idle';
+    elPPause.hidden = !active;
+    elPPause.textContent = running ? 'Pausar' : 'Seguir';
+    elFPause.hidden = !active;
+    elFPause.textContent = running ? 'Pausar' : 'Seguir';
+    elPStop.hidden = ph === 'idle' || ph === 'ask' || ph === 'break';
+    elFStop.hidden = ph === 'idle' || ph === 'ask';
+    elPSkip.hidden = ph !== 'break';
+    elPFocus.hidden = ph === 'idle' || focusOpen;
+
+    if (ph === 'ask') {
+      if (!elPAsk.childElementCount) buildAsk(elPAsk, 'btn-sec');
+      if (!elFAsk.childElementCount) buildAsk(elFAsk, 'f-btn');
+    } else {
+      elPAsk.innerHTML = ''; elFAsk.innerHTML = '';
+    }
+    elPAsk.hidden = !(ph === 'ask' && !focusOpen);
+    elFAsk.hidden = !(ph === 'ask' && focusOpen);
+
+    elFocus.hidden = !focusOpen;
+    elFocus.className = 'focus' + (ph === 'break' ? ' is-break' : '');
+    var n = state.pomos[todayStr()] || 0;
+    elPCount.textContent = 'Pomodoros completados hoy: ' + n;
+    tickPomo();
+  }
+
+  function tickPomo() {
+    var ph = pom.phase;
+    var text, pct = 0;
+    if (ph === 'idle') { text = mmss(FOCUS); }
+    else if (ph === 'ask') { text = '00:00'; pct = 100; }
+    else {
+      var ms = left();
+      if (pom.running && ms <= 0) { finishPhase(); return; }
+      text = mmss(ms);
+      pct = (1 - ms / (ph === 'focus' ? FOCUS : BREAK)) * 100;
+    }
+    elPTime.textContent = text;
+    elFTime.textContent = text;
+    elFBar.style.width = pct + '%';
+    document.title = (ph === 'focus' || ph === 'break')
+      ? text + ' · ' + (ph === 'focus' ? 'Enfoque' : 'Descanso')
+      : BASE_TITLE;
+  }
+
+  /* ---------- Recordatorios ---------- */
+  var reminded = {};
+  function checkReminders() {
+    if (!state.settings.remind) return;
+    var now = new Date();
+    var ds = fmt(now);
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    itemsOf(ds).forEach(function (it) {
+      if (it.status === 'done') return;
+      var diff = toMin(it.start) - nowMin;
+      var key = it.id + '|' + ds;
+      if (diff >= 0 && diff <= state.settings.remindMin && !reminded[key]) {
+        reminded[key] = true;
+        alertUser(it.name, diff === 0 ? 'Empieza ahora (' + t12(it.start) + ').' : 'Empieza en ' + diff + ' min (' + t12(it.start) + ').');
+      }
+    });
+  }
+
+  /* ---------- Exportar e importar ---------- */
+  function exportData() {
+    var payload = { app: 'gestor-tiempo', version: 2, items: state.items, phone: state.phone, pomos: state.pomos, settings: state.settings };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'gestor-tiempo-respaldo-' + todayStr() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    toast('Respaldo descargado ✔');
+  }
+
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/, TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  function validDate(s) { return typeof s === 'string' && DATE_RE.test(s) && fmt(parseDate(s)) === s; }
+  function validItem(o) {
+    return o && typeof o.id === 'string' && o.id && typeof o.name === 'string' && o.name.trim() &&
+      validDate(o.date) && typeof o.start === 'string' && TIME_RE.test(o.start) &&
+      typeof o.end === 'string' && TIME_RE.test(o.end) && toMin(o.end) > toMin(o.start) &&
+      STATUSES.indexOf(o.status) !== -1;
+  }
+  function cleanItem(o) {
+    return {
+      id: o.id, name: o.name.trim().slice(0, 80),
+      cat: typeof o.cat === 'string' ? o.cat.trim().slice(0, 30) : '',
+      date: o.date, start: o.start, end: o.end, status: o.status
+    };
+  }
+
+  function cleanPhoneEntry(v) {
+    if (typeof v === 'number') return (isFinite(v) && v >= 0 && v <= 1440) ? Math.round(v) : null;
+    if (v && typeof v === 'object') {
+      var t = +v.t || 0;
+      if (!isFinite(t) || t < 0 || t > 1440) return null;
+      var c = {}, sum = Math.round(t);
+      if (v.c && typeof v.c === 'object') {
+        Object.keys(v.c).forEach(function (k) {
+          var n = v.c[k];
+          if (typeof n === 'number' && isFinite(n) && n >= 0 && n <= 1440) { c[k] = Math.round(n); sum += c[k]; }
+        });
+      }
+      return sum > 1440 ? null : { t: Math.round(t), c: c };
+    }
+    return null;
+  }
+
+  function importData(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (e) { toast('El archivo no es un respaldo válido.'); return; }
+    if (!data || !Array.isArray(data.items)) { toast('El archivo no es un respaldo válido.'); return; }
+    var valid = data.items.filter(validItem).map(cleanItem);
+    var phoneIn = {};
+    if (data.phone && typeof data.phone === 'object') {
+      Object.keys(data.phone).forEach(function (k) {
+        var v = cleanPhoneEntry(data.phone[k]);
+        if (validDate(k) && v !== null) phoneIn[k] = v;
+      });
+    }
+    if (!valid.length && !Object.keys(phoneIn).length) { toast('El respaldo no tiene datos para importar.'); return; }
+    if (!confirm('Se importarán ' + valid.length + ' actividades y ' + Object.keys(phoneIn).length +
+      ' registros del teléfono. Se unirán con lo que ya tienes; si algo existe en los dos lados, se usa lo del respaldo. ¿Continuar?')) return;
+
+    var byId = {};
+    state.items.forEach(function (i) { byId[i.id] = i; });
+    valid.forEach(function (v) { byId[v.id] = v; });
+    state.items = Object.keys(byId).map(function (k) { return byId[k]; });
+
+    Object.keys(phoneIn).forEach(function (k) { state.phone[k] = phoneIn[k]; });
+    if (data.pomos && typeof data.pomos === 'object') {
+      Object.keys(data.pomos).forEach(function (k) {
+        var v = data.pomos[k];
+        if (validDate(k) && typeof v === 'number' && isFinite(v) && v >= 0) state.pomos[k] = Math.max(state.pomos[k] || 0, Math.floor(v));
+      });
+    }
+    var s = data.settings;
+    if (s && typeof s === 'object') {
+      if (typeof s.limit === 'number' && s.limit >= 10 && s.limit <= 1440) state.settings.limit = Math.round(s.limit);
+      if (typeof s.goalH === 'number' && s.goalH >= 1 && s.goalH <= 100) state.settings.goalH = s.goalH;
+      if (typeof s.remind === 'boolean') state.settings.remind = s.remind;
+      if ([0, 5, 10, 15].indexOf(s.remindMin) !== -1) state.settings.remindMin = s.remindMin;
+      if (Array.isArray(s.cats)) {
+        var cc = cleanCats(s.cats);
+        if (cc.length) state.settings.cats = cc;
+      }
+    }
+    save();
+    syncSettingsUI();
+    render();
+    toast('Respaldo importado ✔');
+  }
+
+  /* ---------- Ajustes ---------- */
+  function syncSettingsUI() {
+    elLimit.value = state.settings.limit;
+    elGoal.value = state.settings.goalH;
+    elRemind.checked = state.settings.remind;
+    elRemindMin.value = String(state.settings.remindMin);
+    renderCatSettings();
+  }
+
+  function render() {
+    renderCats();
+    renderList();
+    renderCalendar();
+    renderChart();
+    renderChart2();
+    renderPhone();
+    renderSummary();
+    renderPomo();
+  }
+
+  /* ---------- Eventos ---------- */
+  elForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = elName.value.trim();
+    var cat = elCat.value.trim();
+    var date = elDate.value;
+    var start = elStart.value;
+    var end = elEnd.value;
+
+    if (!name) { elError.textContent = 'Escribe qué vas a hacer.'; elName.focus(); return; }
+    if (!date) { elError.textContent = 'Elige una fecha.'; return; }
+    if (!start || !end) { elError.textContent = 'Elige la hora de inicio y de fin.'; return; }
+    if (toMin(end) <= toMin(start)) { elError.textContent = 'La hora final debe ser mayor que la inicial.'; return; }
+
+    // Unificar mayúsculas con una categoría ya existente (economía = Economía)
+    if (cat) {
+      var low = cat.toLowerCase();
+      for (var i = 0; i < state.items.length; i++) {
+        if (state.items[i].cat && state.items[i].cat.toLowerCase() === low) { cat = state.items[i].cat; break; }
+      }
+    }
+
+    elError.textContent = '';
+    state.items.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      name: name, cat: cat, date: date, start: start, end: end, status: 'pending'
+    });
+    save();
+    elName.value = '';
+    selectDay(date);
+    elName.focus();
+  });
+
+  elDate.addEventListener('change', function () { if (elDate.value) selectDay(elDate.value); });
+  $('prev-day').addEventListener('click', function () { selectDay(addDays(selected, -1)); });
+  $('next-day').addEventListener('click', function () { selectDay(addDays(selected, 1)); });
+  $('prev-week').addEventListener('click', function () { chartEnd = addDays(chartEnd, -7); renderChart(); renderChart2(); });
+  $('next-week').addEventListener('click', function () { chartEnd = addDays(chartEnd, 7); renderChart(); renderChart2(); });
+  $('prev-month').addEventListener('click', function () {
+    view = new Date(view.getFullYear(), view.getMonth() - 1, 1); renderCalendar();
+  });
+  $('next-month').addEventListener('click', function () {
+    view = new Date(view.getFullYear(), view.getMonth() + 1, 1); renderCalendar();
+  });
+
+  // Teléfono
+  elPhoneForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = readPhoneForm();
+    if (f.bad) { toast('Revisa los valores: usa números enteros de 0 a 1440 minutos.'); return; }
+    if (!f.any) {
+      delete state.phone[selected];
+    } else {
+      if (f.total > 1440) { toast('El total no puede pasar de 24 horas (1440 min).'); return; }
+      var u = f.vals._u || 0;
+      if (!state.settings.cats.length) {
+        state.phone[selected] = u;
+      } else {
+        var cats = {};
+        state.settings.cats.forEach(function (c) {
+          var v = f.vals[c.id];
+          if (v !== null && v !== undefined) cats[c.id] = v;
+        });
+        state.phone[selected] = { t: u, c: cats };
+      }
+    }
+    save(); renderPhone(); renderChart2();
+    toast('Guardado ✔');
+  });
+
+  $('cat-add').addEventListener('click', function () {
+    var cats = state.settings.cats;
+    if (cats.length >= 8) { toast('Máximo 8 categorías.'); return; }
+    var used = cats.map(function (c) { return c.color; });
+    var color = PALETTE.filter(function (p) { return used.indexOf(p) === -1; })[0] || PALETTE[cats.length % PALETTE.length];
+    cats.push({
+      id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      name: 'Nueva categoría', min: 30, color: color
+    });
+    save(); renderCatSettings(); renderPhone(true); renderChart2();
+    var inputs = $('cat-list').querySelectorAll('input[type=text]');
+    if (inputs.length) { var li = inputs[inputs.length - 1]; li.focus(); li.select(); }
+  });
+
+  // Ajustes
+  elLimit.addEventListener('change', function () {
+    var v = parseInt(elLimit.value, 10);
+    if (!isFinite(v) || v < 10 || v > 1440) {
+      elLimit.value = state.settings.limit; toast('El límite debe estar entre 10 y 1440 minutos.'); return;
+    }
+    state.settings.limit = v; save(); updateCatStatus(); renderPhone(true); renderChart2();
+  });
+  elGoal.addEventListener('change', function () {
+    var v = parseFloat(elGoal.value);
+    if (!isFinite(v) || v < 1 || v > 100) {
+      elGoal.value = state.settings.goalH; toast('La meta debe estar entre 1 y 100 horas.'); return;
+    }
+    state.settings.goalH = v; save(); renderSummary();
+  });
+  elRemind.addEventListener('change', function () {
+    state.settings.remind = elRemind.checked; save();
+    if (elRemind.checked) askNotifyPermission();
+  });
+  elRemindMin.addEventListener('change', function () {
+    state.settings.remindMin = parseInt(elRemindMin.value, 10) || 0; save();
+  });
+
+  // Respaldo
+  $('btn-export').addEventListener('click', exportData);
+  $('btn-import').addEventListener('click', function () { $('file-import').click(); });
+  $('file-import').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { importData(String(r.result)); };
+    r.onerror = function () { toast('No pude leer el archivo.'); };
+    r.readAsText(f);
+  });
+
+  // Pomodoro y modo enfoque
+  elPItem.addEventListener('change', function () { pom.itemId = elPItem.value; savePom(); renderPomo(); });
+  elPStart.addEventListener('click', startFocus);
+  elPPause.addEventListener('click', togglePause);
+  elFPause.addEventListener('click', togglePause);
+  elPStop.addEventListener('click', stopTimer);
+  elFStop.addEventListener('click', stopTimer);
+  elPSkip.addEventListener('click', stopTimer);
+  elPFocus.addEventListener('click', function () { setFocus(true); });
+  elFExit.addEventListener('click', function () { setFocus(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && focusOpen) setFocus(false); });
+
+  /* ---------- Inicio ---------- */
+  syncSettingsUI();
+  loadPom();
+  if (pom.running && pom.endAt <= Date.now()) finishPhase(true);
+  render();
+  setInterval(tickPomo, 250);
+  setInterval(checkReminders, 20000);
+  setTimeout(checkReminders, 1500);
+})();
+</script>
+</body>
+</html>
