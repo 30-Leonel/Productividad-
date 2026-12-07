@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mi Gestor de Tiempo</title>
+
+  <!-- PWA: manifest e íconos -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#4f46e5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#818cf8" media="(prefers-color-scheme: dark)">
+  <!-- iOS: soporte básico de PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Gestor">
+
 <style>
   :root {
     --bg: #f4f6fb;
@@ -589,7 +599,7 @@
 
   var selected = todayStr();
   var view = parseDate(selected); view.setDate(1);
-  var chartEnd = selected; // último día de la ventana de 7 días de los gráficos
+  var chartEnd = selected;
 
   /* ---------- Referencias al DOM ---------- */
   function $(id) { return document.getElementById(id); }
@@ -641,7 +651,6 @@
   }
   function selectDay(date) {
     selected = date;
-    // Mover la ventana de los gráficos solo si el día elegido queda fuera de ella
     if (date > chartEnd) chartEnd = date;
     else if (date < addDays(chartEnd, -6)) chartEnd = addDays(date, 6);
     var d = parseDate(date);
@@ -790,7 +799,7 @@
     elCal.innerHTML = '';
     ['L','M','M','J','V','S','D'].forEach(function (w) { elCal.appendChild(el('div', 'wd', w)); });
 
-    var offset = (view.getDay() + 6) % 7; // semana que empieza en lunes
+    var offset = (view.getDay() + 6) % 7;
     var days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
     var today = todayStr();
 
@@ -876,7 +885,6 @@
 
   function otherColor() { return state.settings.cats.length ? OTHER_GRAY : '#f59e0b'; }
 
-  // Un registro del día es un número (total antiguo) o { t: otros, c: { idCategoria: minutos } }
   function phoneParts(e) {
     var res = { c: {}, u: 0, total: 0 };
     if (typeof e === 'number') {
@@ -887,7 +895,7 @@
       state.settings.cats.forEach(function (c) { known[c.id] = true; });
       Object.keys(e.c || {}).forEach(function (k) {
         var v = +e.c[k] || 0;
-        if (known[k]) res.c[k] = v; else res.u += v; // categoría borrada: pasa a "Otros"
+        if (known[k]) res.c[k] = v; else res.u += v;
       });
     }
     var s = res.u;
@@ -968,7 +976,6 @@
     msg.textContent = t;
   }
 
-  // keep = true conserva lo que se está escribiendo (se usa al cambiar ajustes)
   function renderPhone(keep) {
     $('phone-day').textContent = longDate(selected);
     var raw = null;
@@ -1148,7 +1155,7 @@
   function streaks() {
     var today = todayStr();
     var cur = 0, d = today;
-    if (!dayOk(d)) d = addDays(d, -1); // hoy aún puede completarse: no rompe la racha
+    if (!dayOk(d)) d = addDays(d, -1);
     while (dayOk(d)) { cur++; d = addDays(d, -1); }
 
     var dates = {};
@@ -1174,7 +1181,6 @@
     else sub = 'Completa todas las actividades de un día para empezar tu racha.' + (s.best ? ' Mejor racha: ' + s.best + '.' : '');
     $('streak-sub').textContent = sub;
 
-    // La meta sigue la semana del día seleccionado (lunes a domingo)
     var dow = (parseDate(selected).getDay() + 6) % 7;
     var mon = addDays(selected, -dow), sun = addDays(mon, 6);
     var mins = 0;
@@ -1534,7 +1540,6 @@
     if (!start || !end) { elError.textContent = 'Elige la hora de inicio y de fin.'; return; }
     if (toMin(end) <= toMin(start)) { elError.textContent = 'La hora final debe ser mayor que la inicial.'; return; }
 
-    // Unificar mayúsculas con una categoría ya existente (economía = Economía)
     if (cat) {
       var low = cat.toLowerCase();
       for (var i = 0; i < state.items.length; i++) {
@@ -1565,7 +1570,6 @@
     view = new Date(view.getFullYear(), view.getMonth() + 1, 1); renderCalendar();
   });
 
-  // Teléfono
   elPhoneForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = readPhoneForm();
@@ -1604,7 +1608,6 @@
     if (inputs.length) { var li = inputs[inputs.length - 1]; li.focus(); li.select(); }
   });
 
-  // Ajustes
   elLimit.addEventListener('change', function () {
     var v = parseInt(elLimit.value, 10);
     if (!isFinite(v) || v < 10 || v > 1440) {
@@ -1627,7 +1630,6 @@
     state.settings.remindMin = parseInt(elRemindMin.value, 10) || 0; save();
   });
 
-  // Respaldo
   $('btn-export').addEventListener('click', exportData);
   $('btn-import').addEventListener('click', function () { $('file-import').click(); });
   $('file-import').addEventListener('change', function (e) {
@@ -1640,7 +1642,6 @@
     r.readAsText(f);
   });
 
-  // Pomodoro y modo enfoque
   elPItem.addEventListener('change', function () { pom.itemId = elPItem.value; savePom(); renderPomo(); });
   elPStart.addEventListener('click', startFocus);
   elPPause.addEventListener('click', togglePause);
@@ -1662,5 +1663,21 @@
   setTimeout(checkReminders, 1500);
 })();
 </script>
+
+<!-- Registro del Service Worker (PWA offline) -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js')
+        .then(function (reg) {
+          console.log('[SW] Registrado correctamente:', reg.scope);
+        })
+        .catch(function (err) {
+          console.warn('[SW] Error al registrar el service worker:', err);
+        });
+    });
+  }
+</script>
+
 </body>
 </html>
